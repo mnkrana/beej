@@ -19,28 +19,51 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.viewport.SetWidth(msg.Width)
 		m.textarea.SetWidth(msg.Width)
-		m.viewport.SetHeight(msg.Height - m.textarea.Height() - 1)
+		m.viewport.SetHeight(msg.Height - m.textarea.Height() - lipgloss.Height(m.helpView()) - 1)
 
-		if len(m.messages) > 0 {
-			m.viewport.SetContent(lipgloss.NewStyle().Width(m.viewport.Width()).Render(fmt.Sprintf("%s", m.messages)))
-		}
+		m.viewport.SetContent(lipgloss.NewStyle().Width(m.viewport.Width()).Render(fmt.Sprintf("%s", m.messages)))
 		m.viewport.GotoBottom()
 
 	case tea.KeyPressMsg:
 		switch msg.String() {
-		case "ctrl+c", "esc", "q":
+		case "ctrl+c", "q":
 			return m, tea.Quit
+		case "esc":
+			if m.textarea.Focused() {
+				m.textarea.Blur()
+			} else {
+				m.textarea.Focus()
+			}
 		case "enter":
-			if m.textarea.Value() != "" {
-				m.messages = append(m.messages, m.senderStyle.Render("You: ")+m.textarea.Value())
+			if m.textarea.Focused() && m.textarea.Value() != "" {
+				msg := m.senderStyle.Render("You: ") + m.textarea.Value()
+				m.messages = append(m.messages, msg)
 				m.viewport.SetContent(lipgloss.NewStyle().Width(m.viewport.Width()).Render(fmt.Sprintf("%s", m.messages)))
 				m.textarea.Reset()
 				m.viewport.GotoBottom()
 			}
 			return m, nil
+		case "pgup":
+			m.viewport.ScrollUp(1)
+			return m, nil
+		case "pgdown":
+			m.viewport.ScrollDown(1)
+			return m, nil
 		default:
-			m.textarea, cmd = m.textarea.Update(msg)
-			return m, cmd
+			if m.textarea.Focused() {
+				m.textarea, cmd = m.textarea.Update(msg)
+				return m, cmd
+			}
+		}
+
+	case tea.MouseMsg:
+		switch msg := msg.(type) {
+		case tea.MouseWheelMsg:
+			if msg.Y < 0 {
+				m.viewport.ScrollUp(3)
+			} else {
+				m.viewport.ScrollDown(3)
+			}
 		}
 	}
 
@@ -51,4 +74,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmds = append(cmds, cmd)
 
 	return m, tea.Batch(cmds...)
+}
+
+func (m Model) helpView() string {
+	return m.helpStyle.Render("ctrl+c: quit • enter: send • esc: toggle focus • pgup/pgdown: scroll")
 }
