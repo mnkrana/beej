@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"charm.land/bubbles/v2/help"
+	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
@@ -26,7 +28,7 @@ func NewModel() Model {
 	ta.SetStyles(s)
 
 	ta.ShowLineNumbers = false
-	ta.KeyMap.InsertNewline.SetEnabled(false)
+	ta.KeyMap.InsertNewline.SetEnabled(true)
 
 	vp := viewport.New(viewport.WithWidth(60), viewport.WithHeight(10))
 	welcomeMsg := lipgloss.JoinVertical(lipgloss.Left,
@@ -47,18 +49,65 @@ func NewModel() Model {
 		helpStyle:   lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
 		errStyle:    lipgloss.NewStyle().Foreground(lipgloss.Color("1")),
 		err:         nil,
+		keys:        newKeyMap(),
+		help:        help.New(),
+	}
+}
+
+type keyMap struct {
+	quit          key.Binding
+	nextTab       key.Binding
+	prevTab       key.Binding
+	toggleFocus   key.Binding
+	scrollUp      key.Binding
+	scrollDown    key.Binding
+	shiftEnter    key.Binding
+}
+
+func newKeyMap() keyMap {
+	return keyMap{
+		quit: key.NewBinding(
+			key.WithKeys("q", "ctrl+c"),
+			key.WithHelp("q/ctrl+c", "quit"),
+		),
+		nextTab: key.NewBinding(
+			key.WithKeys("right", "l", "tab"),
+			key.WithHelp("→/l/tab", "next tab"),
+		),
+		prevTab: key.NewBinding(
+			key.WithKeys("left", "h", "shift+tab"),
+			key.WithHelp("←/h/shift+tab", "prev tab"),
+		),
+		toggleFocus: key.NewBinding(
+			key.WithKeys("esc"),
+			key.WithHelp("esc", "toggle focus"),
+		),
+		scrollUp: key.NewBinding(
+			key.WithKeys("pgup"),
+			key.WithHelp("pgup", "scroll up"),
+		),
+		scrollDown: key.NewBinding(
+			key.WithKeys("pgdown"),
+			key.WithHelp("pgdown", "scroll down"),
+		),
+		shiftEnter: key.NewBinding(
+			key.WithKeys("shift+enter"),
+			key.WithHelp("shift+enter", "new line"),
+		),
 	}
 }
 
 type Model struct {
-	textarea    textarea.Model
-	viewport    viewport.Model
-	messages    []string
-	senderStyle lipgloss.Style
-	systemStyle lipgloss.Style
+	textarea      textarea.Model
+	viewport      viewport.Model
+	messages     []string
+	senderStyle  lipgloss.Style
+	systemStyle  lipgloss.Style
 	helpStyle   lipgloss.Style
-	errStyle    lipgloss.Style
-	err         error
+	errStyle     lipgloss.Style
+	err          error
+	keys         keyMap
+	help         help.Model
 }
 
 func (m Model) Init() tea.Cmd {

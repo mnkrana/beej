@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 
+	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/textarea"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -25,16 +26,33 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.viewport.GotoBottom()
 
 	case tea.KeyPressMsg:
-		switch msg.String() {
-		case "ctrl+c", "q":
+		switch {
+		case key.Matches(msg, m.keys.quit):
 			return m, tea.Quit
-		case "esc":
+		case key.Matches(msg, m.keys.nextTab):
+			// Tab functionality for future use
+			return m, nil
+		case key.Matches(msg, m.keys.prevTab):
+			// Shift+Tab functionality for future use
+			return m, nil
+		case key.Matches(msg, m.keys.toggleFocus):
 			if m.textarea.Focused() {
 				m.textarea.Blur()
 			} else {
 				m.textarea.Focus()
 			}
-		case "enter":
+			return m, nil
+		case key.Matches(msg, m.keys.scrollUp):
+			m.viewport.ScrollUp(1)
+			return m, nil
+		case key.Matches(msg, m.keys.scrollDown):
+			m.viewport.ScrollDown(1)
+			return m, nil
+		case key.Matches(msg, m.keys.shiftEnter):
+			// Allow newline in textarea
+			m.textarea, cmd = m.textarea.Update(msg)
+			return m, cmd
+		case msg.String() == "enter":
 			if m.textarea.Focused() && m.textarea.Value() != "" {
 				msg := m.senderStyle.Render("You: ") + m.textarea.Value()
 				m.messages = append(m.messages, msg)
@@ -42,12 +60,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.textarea.Reset()
 				m.viewport.GotoBottom()
 			}
-			return m, nil
-		case "pgup":
-			m.viewport.ScrollUp(1)
-			return m, nil
-		case "pgdown":
-			m.viewport.ScrollDown(1)
 			return m, nil
 		default:
 			if m.textarea.Focused() {
@@ -77,5 +89,5 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) helpView() string {
-	return m.helpStyle.Render("ctrl+c: quit • enter: send • esc: toggle focus • pgup/pgdown: scroll")
+	return m.helpStyle.Render("ctrl+c: quit • enter: send • shift+enter: new line • esc: toggle focus • pgup/pgdown: scroll")
 }
