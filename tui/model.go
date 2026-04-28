@@ -39,26 +39,26 @@ func NewModel() Model {
 	vp.KeyMap.Right.SetEnabled(false)
 
 	return Model{
-		textarea:     ta,
-		viewport:     vp,
-		messages:     []string{},
-		senderStyle:  lipgloss.NewStyle().Foreground(lipgloss.Color("5")),
-		systemStyle:  lipgloss.NewStyle().Foreground(lipgloss.Color("8")),
-		helpStyle:    lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
-		errStyle:     lipgloss.NewStyle().Foreground(lipgloss.Color("1")),
-		err:          nil,
+		textarea:    ta,
+		viewport:    vp,
+		messages:    []string{},
+		senderStyle: lipgloss.NewStyle().Foreground(lipgloss.Color("5")),
+		systemStyle: lipgloss.NewStyle().Foreground(lipgloss.Color("8")),
+		helpStyle:   lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
+		errStyle:    lipgloss.NewStyle().Foreground(lipgloss.Color("1")),
+		err:         nil,
 	}
 }
 
 type Model struct {
-	textarea     textarea.Model
-	viewport     viewport.Model
-	messages     []string
-	senderStyle  lipgloss.Style
-	systemStyle   lipgloss.Style
-	helpStyle    lipgloss.Style
-	errStyle     lipgloss.Style
-	err          error
+	textarea    textarea.Model
+	viewport    viewport.Model
+	messages    []string
+	senderStyle lipgloss.Style
+	systemStyle lipgloss.Style
+	helpStyle   lipgloss.Style
+	errStyle    lipgloss.Style
+	err         error
 }
 
 func (m Model) Init() tea.Cmd {
