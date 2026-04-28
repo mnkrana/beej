@@ -8,11 +8,13 @@ import (
 )
 
 func (m Model) View() tea.View {
-	viewportView := m.viewport.View()
+	tabView := m.tabView()
+	viewportView := m.sessions[m.activeTab].viewport.View()
 	helpView := m.helpView()
 
 	v := tea.NewView(
 		lipgloss.JoinVertical(lipgloss.Left,
+			tabView,
 			viewportView,
 			helpView,
 			m.textarea.View(),
@@ -21,7 +23,7 @@ func (m Model) View() tea.View {
 
 	c := m.textarea.Cursor()
 	if c != nil {
-		c.Y += lipgloss.Height(viewportView) + lipgloss.Height(helpView)
+		c.Y += lipgloss.Height(tabView) + lipgloss.Height(viewportView) + lipgloss.Height(helpView)
 		v.Cursor = c
 	}
 
@@ -29,8 +31,8 @@ func (m Model) View() tea.View {
 		v.Cursor = nil
 		return tea.NewView(
 			lipgloss.Place(
-				m.viewport.Width(),
-				m.viewport.Height(),
+				m.sessions[m.activeTab].viewport.Width(),
+				m.sessions[m.activeTab].viewport.Height(),
 				lipgloss.Center, lipgloss.Center,
 				m.errStyle.Render(fmt.Sprintf("%v", m.err)),
 			),
@@ -38,4 +40,17 @@ func (m Model) View() tea.View {
 	}
 
 	return v
+}
+
+func (m Model) tabView() string {
+	var tabs []string
+	for i := range m.sessions {
+		label := fmt.Sprintf("Chat %d", i+1)
+		if i == m.activeTab {
+			tabs = append(tabs, m.activeTabStyle.Render(label))
+		} else {
+			tabs = append(tabs, m.tabStyle.Render(label))
+		}
+	}
+	return lipgloss.JoinHorizontal(lipgloss.Top, tabs...) + "\n"
 }
