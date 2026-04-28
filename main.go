@@ -3,9 +3,9 @@ package main
 import (
 	"os"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/mnkrana/beej/agent"
 	"github.com/mnkrana/beej/tui"
-	tea "charm.land/bubbletea/v2"
 )
 
 func main() {
