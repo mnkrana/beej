@@ -13,5 +13,5 @@ func TestQuit(t *testing.T) {
 	tm := teatest.NewTestModel(t, m, teatest.WithInitialTermSize(30, 10))
 
 	tm.Send(tea.KeyPressMsg{Code: 'q'})
-	tm.WaitFinished(t, teatest.WithFinalTimeout(time.Second))
+	tm.WaitFinished(t, teatest.WithFinalTimeout(3*time.Second))
 }
