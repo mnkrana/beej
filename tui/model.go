@@ -43,14 +43,10 @@ func (m Model) Init() tea.Cmd {
 
 func (m Model) createTextArea() textarea.Model {
 	ta := textarea.New()
-	ta.DynamicHeight = true
-	ta.MinHeight = 6
-	ta.MaxHeight = 15
-	ta.MaxContentHeight = 1000
-	ta.ScrollPercent()
+
+	ta.SetVirtualCursor(false)
 	ta.Focus()
 	ta.SetWidth(60)
-	ta.SetVirtualCursor(false)
 	ta.ShowLineNumbers = false
 
 	s := ta.Styles()

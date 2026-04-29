@@ -18,8 +18,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.textarea.SetStyles(textarea.DefaultStyles(msg.IsDark()))
 
 	case tea.WindowSizeMsg:
-		vpHeight := msg.Height - m.textarea.Height() - lipgloss.Height(m.helpView())
+		helpH := lipgloss.Height(m.helpView())
+		infoH := lipgloss.Height(m.infoView())
+		taHeight := 7
+		vpHeight := msg.Height - taHeight - helpH - infoH - 1
+
 		m.textarea.SetWidth(msg.Width)
+		m.textarea.SetHeight(taHeight)
 		m.viewport.SetWidth(msg.Width)
 		m.viewport.SetHeight(vpHeight)
 		m.updateViewport()
