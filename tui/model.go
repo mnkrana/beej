@@ -14,11 +14,15 @@ import (
 )
 
 type Message struct {
-	ID         string
-	Role       string
-	Type       string
-	FinalText  string
-	StreamText string
+	ID            string
+	Role          string
+	Type          string
+	FinalText     string
+	StreamText    string
+	renderedCache string
+	renderedWidth int
+	renderedFrom  string
+	renderedKey   string
 }
 
 type Model struct {
@@ -94,5 +98,6 @@ func createTextArea() textarea.Model {
 func createViewport(s Styles) viewport.Model {
 	vp := viewport.New()
 	vp.Style = s.ViewportBorder
+	vp.MouseWheelEnabled = true
 	return vp
 }

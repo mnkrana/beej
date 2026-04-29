@@ -13,7 +13,6 @@ import (
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
-	var cmd tea.Cmd
 
 	switch msg := msg.(type) {
 	case tea.BackgroundColorMsg:
@@ -77,8 +76,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		default:
 			if m.textarea.Focused() {
-				m.textarea, cmd = m.textarea.Update(msg)
-				return m, cmd
+				m.textarea, _ = m.textarea.Update(msg)
+				return m, nil
 			}
 		}
 
@@ -150,50 +149,112 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.agentState = Idle
 		m.cancel = nil
 		m.streamCh = nil
+		m.addMessage(Message{Role: "system", Type: "error", FinalText: "Agent error: " + msg.Err.Error()})
 		m.updateViewport()
 
-	case tea.MouseWheelMsg:
-		if msg.Y < 0 {
-			m.viewport.ScrollUp(3)
-			m.autoScroll = false
-		} else {
-			m.viewport.ScrollDown(3)
-			if m.viewport.AtBottom() {
-				m.autoScroll = true
-			}
-		}
 	}
 
-	m.viewport, cmd = m.viewport.Update(msg)
-	cmds = append(cmds, cmd)
+	var vpCmd tea.Cmd
+	var taCmd tea.Cmd
 
-	m.textarea, cmd = m.textarea.Update(msg)
-	cmds = append(cmds, cmd)
+	m.viewport, vpCmd = m.viewport.Update(msg)
+	m.textarea, taCmd = m.textarea.Update(msg)
+	cmds = append(cmds, vpCmd, taCmd)
+
+	if _, ok := msg.(tea.MouseWheelMsg); ok {
+		if m.viewport.AtBottom() {
+			m.autoScroll = true
+		} else {
+			m.autoScroll = false
+		}
+	}
 
 	return m, tea.Batch(cmds...)
 }
 
 func (m *Model) updateViewport() {
+	width := m.viewport.Width()
+	if width <= 0 {
+		return
+	}
+
+	total := max(0, m.viewport.TotalLineCount())
+	visible := max(1, m.viewport.VisibleLineCount())
+	offset := max(0, m.viewport.YOffset())
+
+	if total < visible {
+		m.viewport.SetContent(strings.Repeat("\n", visible-1))
+		return
+	}
+
+	distanceFromBottom := total - offset - visible
+	if distanceFromBottom < 0 {
+		distanceFromBottom = 0
+	}
+
 	var b strings.Builder
-	for _, msg := range m.messages {
+	for i := range m.messages {
+		msg := &m.messages[i]
+
+		source := "final"
 		text := msg.FinalText
 		if text == "" && msg.StreamText != "" {
+			source = "stream"
 			text = msg.StreamText
 		}
+
+		cacheKey := msg.Role + "|" + source + "|" + text
+		if msg.renderedCache != "" && msg.renderedWidth == width && msg.renderedKey == cacheKey {
+			b.WriteString(msg.renderedCache)
+			continue
+		}
+
+		var label, rendered string
 		switch msg.Role {
 		case "user":
-			text = m.styles.UserLabel.Render("You: ") + text
+			label = m.styles.UserLabel.Render("You: ")
 		case "agent":
-			text = m.styles.AgentLabel.Render("Agent: ") + text
-		case "system":
-			text = m.styles.Thinking.Render(text)
+			label = m.styles.AgentLabel.Render("Agent: ")
 		}
-		rendered, err := m.styles.GlamourRenderer(m.viewport.Width()).Render(text)
-		if err != nil {
-			b.WriteString(text + "\n")
+
+		if source == "stream" {
+			if label != "" {
+				rendered = label + text + "\n"
+			} else {
+				rendered = m.styles.Thinking.Render(text) + "\n"
+			}
 		} else {
-			b.WriteString(rendered)
+			if msg.Role == "system" {
+				rendered = m.styles.Thinking.Render(text) + "\n"
+			} else {
+				body, err := m.styles.GlamourRenderer(width).Render(text)
+				if err != nil {
+					body = text + "\n"
+				}
+				rendered = label + body
+			}
 		}
+
+		msg.renderedCache = rendered
+		msg.renderedWidth = width
+		msg.renderedFrom = source
+		msg.renderedKey = cacheKey
+
+		b.WriteString(rendered)
 	}
+
 	m.viewport.SetContent(b.String())
+
+	if !m.autoScroll {
+		newTotal := m.viewport.TotalLineCount()
+		newVisible := m.viewport.VisibleLineCount()
+		newYOffset := newTotal - newVisible - distanceFromBottom
+		if newYOffset < 0 {
+			newYOffset = 0
+		}
+		if newYOffset > newTotal-newVisible {
+			newYOffset = newTotal - newVisible
+		}
+		m.viewport.SetYOffset(newYOffset)
+	}
 }
