@@ -52,22 +52,24 @@ func NewModel() Model {
 
 	isDark := lipgloss.HasDarkBackground(os.Stdin, os.Stdout)
 	renderer := newGlamourRenderer(isDark, 60)
+	pwd, _ := os.Getwd()
 
 	return Model{
-		textarea:    ta,
-		sessions:    []chatSession{{messages: []string{}, viewport: vp}},
-		activeTab:   0,
-		tabCounter:  1,
-		senderStyle: lipgloss.NewStyle().Foreground(lipgloss.Color("5")),
-		systemStyle: lipgloss.NewStyle().Foreground(lipgloss.Color("8")),
-		helpStyle:   lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
-		errStyle:    lipgloss.NewStyle().Foreground(lipgloss.Color("1")),
-		tabStyle:    lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
+		textarea:       ta,
+		sessions:       []chatSession{{messages: []string{}, viewport: vp}},
+		activeTab:      0,
+		tabCounter:     1,
+		senderStyle:    lipgloss.NewStyle().Foreground(lipgloss.Color("5")),
+		systemStyle:    lipgloss.NewStyle().Foreground(lipgloss.Color("8")),
+		helpStyle:      lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
+		errStyle:       lipgloss.NewStyle().Foreground(lipgloss.Color("1")),
+		tabStyle:       lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
 		activeTabStyle: lipgloss.NewStyle().Foreground(lipgloss.Color("86")).Bold(true),
-		err:         nil,
-		keys:        newKeyMap(),
-		help:        help.New(),
-		glamour:     renderer,
+		pwd:            pwd,
+		err:            nil,
+		keys:           newKeyMap(),
+		help:           help.New(),
+		glamour:        renderer,
 	}
 }
 
@@ -84,15 +86,15 @@ func newGlamourRenderer(isDark bool, width int) *glamour.TermRenderer {
 }
 
 type keyMap struct {
-	quit         key.Binding
-	nextTab      key.Binding
-	prevTab      key.Binding
-	newTab       key.Binding
-	closeTab     key.Binding
-	toggleFocus  key.Binding
-	scrollUp     key.Binding
-	scrollDown   key.Binding
-	shiftEnter   key.Binding
+	quit        key.Binding
+	nextTab     key.Binding
+	prevTab     key.Binding
+	newTab      key.Binding
+	closeTab    key.Binding
+	toggleFocus key.Binding
+	scrollUp    key.Binding
+	scrollDown  key.Binding
+	shiftEnter  key.Binding
 }
 
 func newKeyMap() keyMap {
@@ -147,6 +149,7 @@ type Model struct {
 	tabStyle       lipgloss.Style
 	activeTabStyle lipgloss.Style
 	errStyle       lipgloss.Style
+	pwd            string
 	err            error
 	keys           keyMap
 	help           help.Model

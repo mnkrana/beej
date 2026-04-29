@@ -11,6 +11,7 @@ func (m Model) View() tea.View {
 	tabView := m.tabView()
 	viewportView := m.sessions[m.activeTab].viewport.View()
 	helpView := m.helpView()
+	pwdView := lipgloss.NewStyle().Foreground(lipgloss.Color("240")).Render("📁 " + m.pwd)
 
 	v := tea.NewView(
 		lipgloss.JoinVertical(lipgloss.Left,
@@ -18,18 +19,20 @@ func (m Model) View() tea.View {
 			viewportView,
 			helpView,
 			m.textarea.View(),
+			pwdView,
 		),
 	)
+	v.AltScreen = true
 
 	c := m.textarea.Cursor()
 	if c != nil {
-		c.Y += lipgloss.Height(tabView) + lipgloss.Height(viewportView) + lipgloss.Height(helpView)
+		c.Y += lipgloss.Height(tabView) + lipgloss.Height(viewportView) + lipgloss.Height(helpView) + lipgloss.Height(pwdView)
 		v.Cursor = c
 	}
 
 	if m.err != nil {
 		v.Cursor = nil
-		return tea.NewView(
+		errView := tea.NewView(
 			lipgloss.Place(
 				m.sessions[m.activeTab].viewport.Width(),
 				m.sessions[m.activeTab].viewport.Height(),
@@ -37,6 +40,8 @@ func (m Model) View() tea.View {
 				m.errStyle.Render(fmt.Sprintf("%v", m.err)),
 			),
 		)
+		errView.AltScreen = true
+		return errView
 	}
 
 	return v
