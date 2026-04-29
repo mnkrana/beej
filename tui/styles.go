@@ -18,6 +18,7 @@ type Styles struct {
 	TextareaCursor  lipgloss.Style
 	TextareaPlace   lipgloss.Style
 	TextareaText    lipgloss.Style
+	Thinking        lipgloss.Style
 	GlamourRenderer func(width int) *glamour.TermRenderer
 }
 
@@ -37,6 +38,7 @@ func newStyles() Styles {
 		TextareaCursor:  lipgloss.NewStyle(),
 		TextareaPlace:   lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
 		TextareaText:    lipgloss.NewStyle().Foreground(lipgloss.Color("252")),
+		Thinking:        lipgloss.NewStyle().Foreground(lipgloss.Color("220")),
 		GlamourRenderer: newGlamourRenderer(isDark),
 	}
 }

@@ -1,9 +1,11 @@
-// Package tui provides the entry point for the application.
 package tui
 
 import (
+	"context"
 	"os"
 
+	"github.com/google/uuid"
+	"github.com/mnkrana/beej/agent"
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/viewport"
@@ -11,39 +13,73 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
+type Message struct {
+	ID         string
+	Role       string
+	Type       string
+	FinalText  string
+	StreamText string
+}
+
 type Model struct {
-	styles   Styles
-	pwd      string
-	keys     keyMap
-	messages []string
-	textarea textarea.Model
-	viewport viewport.Model
-	help     help.Model
+	styles       Styles
+	pwd          string
+	keys         keyMap
+	messages     []Message
+	messageIndex map[string]int
+	textarea     textarea.Model
+	viewport     viewport.Model
+	help         help.Model
+	ctx          context.Context
+	agent        agent.Agent
+	agentState   AgentState
+	cancel       func()
+	streamID     string
+	streamCh     chan tea.Msg
+	autoScroll   bool
 }
 
 func NewModel() Model {
-	model := Model{}
-	model.styles = newStyles()
-	pwd, _ := os.Getwd()
-	model.pwd = pwd
-	model.keys = newKeyMap()
-	model.messages = []string{}
-	model.textarea = model.createTextArea()
-	model.viewport = model.createViewport()
-	model.help = help.New()
-	return model
+	return Model{
+		styles:       newStyles(),
+		pwd:          mustGetwd(),
+		keys:         newKeyMap(),
+		messages:     []Message{},
+		messageIndex: map[string]int{},
+		textarea:     createTextArea(),
+		viewport:     createViewport(newStyles()),
+		help:         help.New(),
+		ctx:          context.Background(),
+		agentState:   Idle,
+		autoScroll:   true,
+	}
 }
 
 func (m Model) Init() tea.Cmd {
+	m.addMessage(Message{Role: "system", Type: "status", FinalText: "Initializing agent..."})
 	return tea.Batch(
 		textarea.Blink,
 		tea.RequestBackgroundColor,
+		initAgentSession(),
 	)
 }
 
-func (m Model) createTextArea() textarea.Model {
-	ta := textarea.New()
+func (m *Model) addMessage(msg Message) {
+	if msg.ID == "" {
+		msg.ID = uuid.New().String()
+	}
+	m.messages = append(m.messages, msg)
+	m.messageIndex[msg.ID] = len(m.messages) - 1
+}
 
+func mustGetwd() string {
+	pwd, _ := os.Getwd()
+	return pwd
+}
+
+func createTextArea() textarea.Model {
+	ta := textarea.New()
+	ta.Placeholder = "Send a message..."
 	ta.SetVirtualCursor(false)
 	ta.Focus()
 	ta.SetWidth(60)
@@ -55,8 +91,8 @@ func (m Model) createTextArea() textarea.Model {
 	return ta
 }
 
-func (m Model) createViewport() viewport.Model {
+func createViewport(s Styles) viewport.Model {
 	vp := viewport.New()
-	vp.Style = m.styles.ViewportBorder
+	vp.Style = s.ViewportBorder
 	return vp
 }
