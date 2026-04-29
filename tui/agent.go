@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/mnkrana/beej/agent"
 	"google.golang.org/adk/session"
-	tea "charm.land/bubbletea/v2"
 )
 
 type AgentState int

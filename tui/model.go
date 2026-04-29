@@ -4,13 +4,13 @@ import (
 	"context"
 	"os"
 
-	"github.com/google/uuid"
-	"github.com/mnkrana/beej/agent"
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/google/uuid"
+	"github.com/mnkrana/beej/agent"
 )
 
 type Message struct {
