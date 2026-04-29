@@ -182,11 +182,6 @@ func (m *Model) updateViewport() {
 	visible := max(1, m.viewport.VisibleLineCount())
 	offset := max(0, m.viewport.YOffset())
 
-	if total < visible {
-		m.viewport.SetContent(strings.Repeat("\n", visible-1))
-		return
-	}
-
 	distanceFromBottom := total - offset - visible
 	if distanceFromBottom < 0 {
 		distanceFromBottom = 0
