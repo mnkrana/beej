@@ -3,10 +3,10 @@ package tui
 import "charm.land/bubbles/v2/key"
 
 type keyMap struct {
-	send         key.Binding
-	quit         key.Binding
-	toggleFocus  key.Binding
-	toggleDebug  key.Binding
+	send        key.Binding
+	quit        key.Binding
+	toggleFocus key.Binding
+	toggleDebug key.Binding
 }
 
 func newKeyMap() keyMap {
