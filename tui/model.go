@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"charm.land/bubbles/v2/help"
+	"charm.land/bubbles/v2/spinner"
 	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
@@ -13,12 +14,18 @@ import (
 	"github.com/mnkrana/beej/agent"
 )
 
+type ToolCall struct {
+	Name   string
+	Status string
+}
+
 type Message struct {
 	ID            string
 	Role          string
 	Type          string
 	FinalText     string
 	StreamText    string
+	ToolCalls     []ToolCall
 	renderedCache string
 	renderedWidth int
 	renderedFrom  string
@@ -26,24 +33,30 @@ type Message struct {
 }
 
 type Model struct {
-	styles       Styles
-	pwd          string
-	keys         keyMap
-	messages     []Message
-	messageIndex map[string]int
-	textarea     textarea.Model
-	viewport     viewport.Model
-	help         help.Model
-	ctx          context.Context
-	agent        agent.Agent
-	agentState   AgentState
-	cancel       func()
-	streamID     string
-	streamCh     chan tea.Msg
-	autoScroll   bool
+	styles            Styles
+	pwd               string
+	keys              keyMap
+	messages          []Message
+	messageIndex      map[string]int
+	textarea          textarea.Model
+	viewport          viewport.Model
+	help              help.Model
+	ctx               context.Context
+	agent             agent.Agent
+	agentState        AgentState
+	cancel            func()
+	streamID          string
+	streamCh          chan tea.Msg
+	autoScroll        bool
+	spinner           spinner.Model
+	spinningMessageID string
 }
 
 func NewModel() Model {
+	s := spinner.New()
+	s.Spinner = spinner.Dot
+	s.Style = lipgloss.NewStyle().Foreground(lipgloss.Color("69"))
+
 	return Model{
 		styles:       newStyles(),
 		pwd:          mustGetwd(),
@@ -56,6 +69,7 @@ func NewModel() Model {
 		ctx:          context.Background(),
 		agentState:   Idle,
 		autoScroll:   true,
+		spinner:      s,
 	}
 }
 

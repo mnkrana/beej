@@ -2,14 +2,65 @@ package tui
 
 import (
 	"context"
+	"regexp"
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/spinner"
 	"charm.land/bubbles/v2/textarea"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/google/uuid"
 )
+
+var numberedListItem = regexp.MustCompile(`^\d+\.\s+\S`)
+
+type SpinnerStopMsg struct{}
+
+func delaySpinnerStop(d time.Duration) tea.Cmd {
+	return func() tea.Msg {
+		time.Sleep(d)
+		return SpinnerStopMsg{}
+	}
+}
+
+func upsertToolCall(msg *Message, name string) {
+	for i := range msg.ToolCalls {
+		if msg.ToolCalls[i].Name == name {
+			msg.ToolCalls[i].Status = "running"
+			return
+		}
+	}
+	msg.ToolCalls = append(msg.ToolCalls, ToolCall{Name: name, Status: "running"})
+}
+
+func renderToolCalls(tcs []ToolCall) string {
+	var b strings.Builder
+	for _, tc := range tcs {
+		icon := "▸"
+		if tc.Status == "done" {
+			icon = "✓"
+		}
+		b.WriteString("  " + icon + " " + tc.Name + "\n")
+	}
+	return b.String()
+}
+
+func formatMarkdown(s string) string {
+	lines := strings.Split(s, "\n")
+	var out []string
+	for _, l := range lines {
+		l = strings.TrimSpace(l)
+		if numberedListItem.MatchString(l) {
+			if len(out) > 0 && out[len(out)-1] != "" {
+				out = append(out, "")
+			}
+		}
+		out = append(out, l)
+	}
+	return strings.Join(out, "\n")
+}
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
@@ -65,13 +116,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.addMessage(Message{Role: "user", FinalText: userInput})
 
 				agentID := uuid.New().String()
-				m.addMessage(Message{ID: agentID, Role: "agent", StreamText: "⠋ thinking..."})
+				m.addMessage(Message{ID: agentID, Role: "agent"})
+
+				m.spinningMessageID = agentID
 
 				m.textarea.Reset()
 				m.updateViewport()
 				m.viewport.GotoBottom()
 
-				return m, streamFromAgent(ctx, m.agent, userInput, m.streamID, agentID)
+				return m, tea.Batch(streamFromAgent(ctx, m.agent, userInput, m.streamID, agentID), m.spinner.Tick)
 			}
 
 		default:
@@ -107,7 +160,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if name == "" {
 				name = "unknown"
 			}
-			m.addMessage(Message{Role: "system", Type: "tool", FinalText: toolMessageText(name)})
+			i, ok := m.messageIndex[m.spinningMessageID]
+			if ok {
+				upsertToolCall(&m.messages[i], name)
+			}
 		case "text":
 			i, ok := m.messageIndex[msg.MessageID]
 			if ok {
@@ -118,7 +174,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.autoScroll {
 			m.viewport.GotoBottom()
 		}
-		return m, readNextStreamMsg(m.streamCh)
+		return m, tea.Batch(readNextStreamMsg(m.streamCh), m.spinner.Tick)
 
 	case AgentResponseMsg:
 		if msg.StreamID != m.streamID {
@@ -126,7 +182,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		i, ok := m.messageIndex[msg.MessageID]
 		if ok {
-			m.messages[i].FinalText = msg.FinalText
+			for j := range m.messages[i].ToolCalls {
+				m.messages[i].ToolCalls[j].Status = "done"
+			}
+			m.messages[i].FinalText = formatMarkdown(msg.FinalText)
 			m.messages[i].StreamText = ""
 		}
 		m.agentState = Idle
@@ -136,6 +195,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.autoScroll {
 			m.viewport.GotoBottom()
 		}
+		return m, delaySpinnerStop(120 * time.Millisecond)
 
 	case AgentErrorMsg:
 		if msg.StreamID != m.streamID {
@@ -151,7 +211,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.streamCh = nil
 		m.addMessage(Message{Role: "system", Type: "error", FinalText: "Agent error: " + msg.Err.Error()})
 		m.updateViewport()
+		return m, delaySpinnerStop(120 * time.Millisecond)
 
+	case SpinnerStopMsg:
+		m.spinningMessageID = ""
+		m.updateViewport()
+
+	case spinner.TickMsg:
+		if m.spinningMessageID != "" {
+			var cmd tea.Cmd
+			m.spinner, cmd = m.spinner.Update(msg)
+			cmds = append(cmds, cmd, m.spinner.Tick)
+		}
 	}
 
 	var vpCmd tea.Cmd
@@ -191,44 +262,65 @@ func (m *Model) updateViewport() {
 	for i := range m.messages {
 		msg := &m.messages[i]
 
-		source := "final"
-		text := msg.FinalText
-		if text == "" && msg.StreamText != "" {
-			source = "stream"
+		var text string
+		var source string
+		if msg.FinalText != "" {
+			text = msg.FinalText
+			source = "final"
+		} else {
 			text = msg.StreamText
+			source = "stream"
 		}
 
-		cacheKey := msg.Role + "|" + source + "|" + text
+		var label string
+		switch msg.Role {
+		case "user":
+			label = "You"
+		case "agent":
+			label = "Agent"
+		}
+
+		if source == "stream" {
+			rendered := label + ":\n"
+			if msg.ID == m.spinningMessageID {
+				rendered += m.spinner.View() + " Generating response...\n"
+			}
+			if len(msg.ToolCalls) > 0 {
+				rendered += "\n" + renderToolCalls(msg.ToolCalls)
+			}
+			b.WriteString(rendered + "\n")
+			continue
+		}
+
+		var tcState strings.Builder
+		for _, tc := range msg.ToolCalls {
+			tcState.WriteString(tc.Name + ":" + tc.Status + "|")
+		}
+		cacheKey := label + "|" + source + "|" + text + "|" + tcState.String()
+
 		if msg.renderedCache != "" && msg.renderedWidth == width && msg.renderedKey == cacheKey {
 			b.WriteString(msg.renderedCache)
 			continue
 		}
 
-		var label, rendered string
-		switch msg.Role {
-		case "user":
-			label = m.styles.UserLabel.Render("You: ")
-		case "agent":
-			label = m.styles.AgentLabel.Render("Agent: ")
+		var rendered string
+		if msg.Role == "system" {
+			rendered = m.styles.Thinking.Render(text) + "\n\n"
+		} else {
+			text = formatMarkdown(text)
+
+			body, err := m.styles.GlamourRenderer(width).Render(text)
+			if err != nil {
+				body = text + "\n"
+			}
+			rendered = label + ":\n\n" + body + "\n"
 		}
 
-		if source == "stream" {
-			if label != "" {
-				rendered = label + text + "\n"
-			} else {
-				rendered = m.styles.Thinking.Render(text) + "\n"
-			}
-		} else {
-			if msg.Role == "system" {
-				rendered = m.styles.Thinking.Render(text) + "\n"
-			} else {
-				body, err := m.styles.GlamourRenderer(width).Render(text)
-				if err != nil {
-					body = text + "\n"
-				}
-				rendered = label + body
-			}
+		if len(msg.ToolCalls) > 0 {
+			rendered += "\n" + renderToolCalls(msg.ToolCalls)
 		}
+
+		rendered += "\n"
 
 		msg.renderedCache = rendered
 		msg.renderedWidth = width

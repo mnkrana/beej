@@ -2,7 +2,6 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -122,7 +121,7 @@ func streamFromAgent(ctx context.Context, a agent.Agent, message, streamID, mess
 
 			text := agent.ExtractText(event)
 			if text != "" {
-				accumulated += text
+				accumulated = agent.AccumulateText(accumulated, text)
 			}
 
 			if event.IsFinalResponse() {
@@ -190,8 +189,4 @@ func readNextStreamMsg(ch chan tea.Msg) tea.Cmd {
 		}
 		return msg
 	}
-}
-
-func toolMessageText(name string) string {
-	return fmt.Sprintf("[Calling: %s...]", name)
 }

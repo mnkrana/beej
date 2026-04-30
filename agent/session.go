@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"iter"
 	"os"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/joho/godotenv"
@@ -89,4 +90,11 @@ func ExtractText(event *session.Event) string {
 		}
 	}
 	return text
+}
+
+func AccumulateText(accumulated, newText string) string {
+	if strings.HasPrefix(newText, accumulated) && len(newText) >= len(accumulated) {
+		return newText
+	}
+	return accumulated + newText
 }

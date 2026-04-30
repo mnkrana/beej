@@ -4,7 +4,6 @@ import (
 	"os"
 
 	"charm.land/glamour/v2"
-	"charm.land/glamour/v2/styles"
 	"charm.land/lipgloss/v2"
 )
 
@@ -44,13 +43,13 @@ func newStyles() Styles {
 }
 
 func newGlamourRenderer(isDark bool) func(width int) *glamour.TermRenderer {
-	base := styles.DarkStyleConfig
+	style := "dark"
 	if !isDark {
-		base = styles.LightStyleConfig
+		style = "light"
 	}
 	return func(width int) *glamour.TermRenderer {
 		r, _ := glamour.NewTermRenderer(
-			glamour.WithStyles(base),
+			glamour.WithStandardStyle(style),
 			glamour.WithWordWrap(width),
 		)
 		return r
