@@ -8,7 +8,7 @@ import (
 func (m Model) View() tea.View {
 	hint := m.helpView()
 	info := m.infoView()
-	vp := m.viewport.View()
+	vp := m.styles.ViewportBorder.Render(m.viewport.View())
 
 	v := tea.NewView(
 		lipgloss.JoinVertical(lipgloss.Left,

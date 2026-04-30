@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -70,6 +71,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.textarea.SetStyles(textarea.DefaultStyles(msg.IsDark()))
 
 	case tea.WindowSizeMsg:
+		m.width = msg.Width
+		m.height = msg.Height
+
 		helpH := lipgloss.Height(m.helpView())
 		infoH := lipgloss.Height(m.infoView())
 		taHeight := 7
@@ -79,10 +83,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.textarea.SetHeight(taHeight)
 		m.viewport.SetWidth(msg.Width)
 		m.viewport.SetHeight(vpHeight)
-		m.updateViewport()
-		if m.autoScroll {
-			m.viewport.GotoBottom()
+
+		for i := range m.messages {
+			m.messages[i].renderedCache = ""
+			m.messages[i].renderedKey = ""
+			m.messages[i].renderedWidth = 0
 		}
+
+		m.updateViewport()
+		m.viewport.GotoBottom()
 
 	case tea.KeyPressMsg:
 		switch {
@@ -244,9 +253,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) updateViewport() {
-	width := m.viewport.Width()
-	if width <= 0 {
+	if m.width <= 0 {
 		return
+	}
+	glamourWidth := m.width
+	if glamourWidth < 20 {
+		glamourWidth = 20
 	}
 
 	total := max(0, m.viewport.TotalLineCount())
@@ -296,9 +308,9 @@ func (m *Model) updateViewport() {
 		for _, tc := range msg.ToolCalls {
 			tcState.WriteString(tc.Name + ":" + tc.Status + "|")
 		}
-		cacheKey := label + "|" + source + "|" + text + "|" + tcState.String()
+		cacheKey := label + "|" + source + "|" + text + "|" + tcState.String() + "|" + strconv.Itoa(glamourWidth)
 
-		if msg.renderedCache != "" && msg.renderedWidth == width && msg.renderedKey == cacheKey {
+		if msg.renderedCache != "" && msg.renderedWidth == glamourWidth && msg.renderedKey == cacheKey {
 			b.WriteString(msg.renderedCache)
 			continue
 		}
@@ -309,7 +321,7 @@ func (m *Model) updateViewport() {
 		} else {
 			text = formatMarkdown(text)
 
-			body, err := m.styles.GlamourRenderer(width).Render(text)
+			body, err := m.styles.GlamourRenderer(glamourWidth).Render(text)
 			if err != nil {
 				body = text + "\n"
 			}
@@ -323,7 +335,7 @@ func (m *Model) updateViewport() {
 		rendered += "\n"
 
 		msg.renderedCache = rendered
-		msg.renderedWidth = width
+		msg.renderedWidth = glamourWidth
 		msg.renderedFrom = source
 		msg.renderedKey = cacheKey
 

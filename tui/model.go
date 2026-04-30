@@ -52,6 +52,8 @@ type Model struct {
 	autoScroll        bool
 	spinner           spinner.Model
 	spinningMessageID string
+	width             int
+	height            int
 }
 
 func NewModel() Model {
@@ -66,7 +68,7 @@ func NewModel() Model {
 		messages:     []Message{},
 		messageIndex: map[string]int{},
 		textarea:     createTextArea(),
-		viewport:     createViewport(newStyles()),
+		viewport:     createViewport(),
 		help:         help.New(),
 		ctx:          context.Background(),
 		agentState:   Idle,
@@ -111,9 +113,9 @@ func createTextArea() textarea.Model {
 	return ta
 }
 
-func createViewport(s Styles) viewport.Model {
+func createViewport() viewport.Model {
 	vp := viewport.New()
-	vp.Style = s.ViewportBorder
 	vp.MouseWheelEnabled = true
+	vp.SoftWrap = false
 	return vp
 }

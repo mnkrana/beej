@@ -32,8 +32,7 @@ func newStyles() Styles {
 		ActiveTab:  lipgloss.NewStyle().Foreground(lipgloss.Color("86")).Bold(true),
 		ViewportBorder: lipgloss.NewStyle().
 			BorderStyle(lipgloss.RoundedBorder()).
-			BorderForeground(lipgloss.Color("62")).
-			PaddingRight(2),
+			BorderForeground(lipgloss.Color("62")),
 		TextareaCursor:  lipgloss.NewStyle(),
 		TextareaPlace:   lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
 		TextareaText:    lipgloss.NewStyle().Foreground(lipgloss.Color("252")),
