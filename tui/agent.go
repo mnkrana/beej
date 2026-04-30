@@ -19,8 +19,9 @@ const (
 )
 
 type AgentSessionReadyMsg struct {
-	Agent agent.Agent
-	Err   error
+	Agent     agent.Agent
+	SessionID string
+	Err       error
 }
 
 type AgentStreamMsg struct {
@@ -54,7 +55,7 @@ func initAgentSession() tea.Cmd {
 		if err != nil {
 			return AgentSessionReadyMsg{Err: err}
 		}
-		return AgentSessionReadyMsg{Agent: s}
+		return AgentSessionReadyMsg{Agent: s, SessionID: s.GetSessionID()}
 	}
 }
 

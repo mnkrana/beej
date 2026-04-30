@@ -5,6 +5,7 @@ package tui
 import (
 	"context"
 	"os"
+	"time"
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/spinner"
@@ -54,6 +55,11 @@ type Model struct {
 	spinningMessageID string
 	width             int
 	height            int
+	sessionID         string
+	logger            *ConversationLogger
+	debug             bool
+	debugScrollOffset int
+	startTime         time.Time
 }
 
 func NewModel() Model {

@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/spinner"
 	"charm.land/bubbles/v2/textarea"
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/google/uuid"
 )
@@ -73,16 +73,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-
-		helpH := lipgloss.Height(m.helpView())
-		infoH := lipgloss.Height(m.infoView())
-		taHeight := 7
-		vpHeight := msg.Height - taHeight - helpH - infoH - 1
-
-		m.textarea.SetWidth(msg.Width)
-		m.textarea.SetHeight(taHeight)
-		m.viewport.SetWidth(msg.Width)
-		m.viewport.SetHeight(vpHeight)
+		m.recalcLayout()
 
 		for i := range m.messages {
 			m.messages[i].renderedCache = ""
@@ -98,6 +89,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case key.Matches(msg, m.keys.quit):
 			if m.cancel != nil {
 				m.cancel()
+			}
+			if m.logger != nil {
+				m.logger.Close(len(m.messages), time.Since(m.startTime))
 			}
 			return m, tea.Quit
 
@@ -122,6 +116,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.autoScroll = true
 
 				userInput := m.textarea.Value()
+				m.logger.Log("user", userInput, nil)
 				m.addMessage(Message{Role: "user", FinalText: userInput})
 
 				agentID := uuid.New().String()
@@ -135,6 +130,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 				return m, tea.Batch(streamFromAgent(ctx, m.agent, userInput, m.streamID, agentID), m.spinner.Tick)
 			}
+
+		case key.Matches(msg, m.keys.toggleDebug):
+			m.debug = !m.debug
+			m.debugScrollOffset = 0
+			m.recalcLayout()
+			m.updateViewport()
+			return m, nil
 
 		default:
 			if m.textarea.Focused() {
@@ -150,6 +152,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else {
 			m.agent = msg.Agent
 			m.agentState = Idle
+			m.sessionID = msg.SessionID
+			m.startTime = time.Now()
+			m.logger, _ = NewConversationLogger(m.sessionID)
+			m.logger.Log("stream_start", "", map[string]any{"status": "session_started"})
 			m.addMessage(Message{Role: "system", Type: "status", FinalText: "Agent ready"})
 		}
 		m.updateViewport()
@@ -169,6 +175,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if name == "" {
 				name = "unknown"
 			}
+			m.logger.Log("tool", "", map[string]any{"name": name})
 			i, ok := m.messageIndex[m.spinningMessageID]
 			if ok {
 				upsertToolCall(&m.messages[i], name)
@@ -196,6 +203,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.messages[i].FinalText = formatMarkdown(msg.FinalText)
 			m.messages[i].StreamText = ""
+			var toolNames []string
+			for _, tc := range m.messages[i].ToolCalls {
+				toolNames = append(toolNames, tc.Name)
+			}
+			meta := map[string]any{}
+			if len(toolNames) > 0 {
+				meta["tool_calls"] = toolNames
+			}
+			m.logger.Log("response", msg.FinalText, meta)
 		}
 		m.agentState = Idle
 		m.cancel = nil
@@ -215,6 +231,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.messages[i].FinalText = "Error: " + msg.Err.Error()
 			m.messages[i].StreamText = ""
 		}
+		m.logger.Log("error", msg.Err.Error(), nil)
 		m.agentState = Idle
 		m.cancel = nil
 		m.streamCh = nil
@@ -241,8 +258,17 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.textarea, taCmd = m.textarea.Update(msg)
 	cmds = append(cmds, vpCmd, taCmd)
 
-	if _, ok := msg.(tea.MouseWheelMsg); ok {
-		if m.viewport.AtBottom() {
+	if wheel, ok := msg.(tea.MouseWheelMsg); ok {
+		if m.debug {
+			if wheel.Button == tea.MouseWheelUp {
+				m.debugScrollOffset--
+				if m.debugScrollOffset < 0 {
+					m.debugScrollOffset = 0
+				}
+			} else if wheel.Button == tea.MouseWheelDown {
+				m.debugScrollOffset++
+			}
+		} else if m.viewport.AtBottom() {
 			m.autoScroll = true
 		} else {
 			m.autoScroll = false
@@ -356,4 +382,19 @@ func (m *Model) updateViewport() {
 		}
 		m.viewport.SetYOffset(newYOffset)
 	}
+}
+
+func (m *Model) recalcLayout() {
+	helpH := lipgloss.Height(m.helpView())
+	infoH := lipgloss.Height(m.infoView())
+	taHeight := 7
+	vpHeight := m.height - taHeight - helpH - infoH - 1
+	if m.debug {
+		vpHeight -= debugHeight
+	}
+
+	m.textarea.SetWidth(m.width)
+	m.textarea.SetHeight(taHeight)
+	m.viewport.SetWidth(m.width)
+	m.viewport.SetHeight(vpHeight)
 }

@@ -24,6 +24,7 @@ import (
 
 type Agent interface {
 	Send(ctx context.Context, message string) iter.Seq2[*session.Event, error]
+	GetSessionID() string
 }
 
 type Session struct {
@@ -73,6 +74,8 @@ func NewSession(ctx context.Context) (*Session, error) {
 		sessionID: uuid.New().String(),
 	}, nil
 }
+
+func (s *Session) GetSessionID() string { return s.sessionID }
 
 func (s *Session) Send(ctx context.Context, message string) iter.Seq2[*session.Event, error] {
 	content := genai.NewContentFromText(message, genai.RoleUser)
