@@ -1,3 +1,5 @@
+// Package main provides the entry point for the beej CLI application,
+// supporting both a terminal-based TUI mode and a headless agent mode.
 package main
 
 import (

@@ -1,3 +1,5 @@
+// Package agent provides the ADK-based LLM agent session management,
+// including text extraction and smart stream accumulation.
 package agent
 
 import (

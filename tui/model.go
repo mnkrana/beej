@@ -1,3 +1,5 @@
+// Package tui provides the Bubble Tea terminal interface for beej,
+// including message rendering, streaming display, and markdown formatting.
 package tui
 
 import (
